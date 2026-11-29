@@ -70,6 +70,17 @@ in
             ("vfio-pci.ids=" + builtins.concatStringsSep "," cfg.devices);
     };
 
+    # let unused passthrough devices runtime suspend (D3cold on laptops), PCI defaults to "on"
+    services.udev.extraRules = lib.concatMapStrings (
+      id:
+      let
+        ids = lib.splitString ":" id;
+      in
+      ''
+        ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x${builtins.elemAt ids 0}", ATTR{device}=="0x${builtins.elemAt ids 1}", ATTR{power/control}="auto"
+      ''
+    ) cfg.devices;
+
     hardware.graphics.enable = true;
     virtualisation.spiceUSBRedirection.enable = true;
     systemd.tmpfiles.rules = [ "f /dev/shm/looking-glass 0660 arnau libvirtd -" ];
