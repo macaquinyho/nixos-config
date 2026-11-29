@@ -11,6 +11,32 @@ let
     "10de:1d10" # Graphics
   ];
   cfg = config.custom.vfio;
+
+  # B8-rc1 ships an IDD that works on Windows 10 guests, nixpkgs only has B7
+  looking-glass-client = pkgs.looking-glass-client.overrideAttrs (old: {
+    version = "B8-rc1";
+    src = pkgs.fetchFromGitHub {
+      owner = "gnif";
+      repo = "LookingGlass";
+      rev = "B8-rc1";
+      hash = "sha256-ropEJC9+Gg85DS9XRuTb2IRGNNmUcA09Sy/cN6DTvZE=";
+      fetchSubmodules = true;
+    };
+    patches = [ ];
+    buildInputs = old.buildInputs ++ [
+      pkgs.fuse3
+      pkgs.libunwind
+      pkgs.usbredir
+      pkgs.elfutils
+      pkgs.libsamplerate
+      pkgs.vulkan-headers
+      pkgs.vulkan-loader
+    ];
+    nativeBuildInputs = old.nativeBuildInputs ++ [
+      pkgs.glslang
+      pkgs.shaderc
+    ];
+  });
 in
 {
   options.custom.vfio = {
@@ -48,6 +74,6 @@ in
     virtualisation.spiceUSBRedirection.enable = true;
     systemd.tmpfiles.rules = [ "f /dev/shm/looking-glass 0660 arnau libvirtd -" ];
 
-    environment.systemPackages = [ pkgs.looking-glass-client ];
+    environment.systemPackages = [ looking-glass-client ];
   };
 }
