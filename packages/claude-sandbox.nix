@@ -519,7 +519,10 @@ let
           # missing, or the sandbox could create it.
           if f=$(${git}/bin/git -C "$1" config --path core.hooksPath); then
             f=$(cd "$top" && realpath -m -- "$f")
-            mkdir -p "$f"
+            if ! mkdir -p "$f" 2> /dev/null; then
+              # a file in the way (.git/hooks in a linked worktree): pin that instead
+              until [ -e "$f" ]; do f=$(dirname "$f"); done
+            fi
             RUNTIME_ARGS+=(--ro-bind "$f" "$f")
           fi
           if [ "$(${git}/bin/git -C "$1" config --bool extensions.worktreeConfig)" = true ]; then
