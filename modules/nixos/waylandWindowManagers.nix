@@ -509,7 +509,7 @@ in
     services.displayManager.cosmic-greeter.enable = cfg.greeter == "cosmic";
 
     # buggy https://github.com/rharish101/ReGreet/issues/45
-    programs.regreet = {
+    services.displayManager.regreet = {
       enable = cfg.greeter == "regreet";
       cageArgs = [
         "-s"
