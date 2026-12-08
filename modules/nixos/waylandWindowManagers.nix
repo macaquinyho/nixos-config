@@ -538,7 +538,7 @@ in
       enable = (cfg.greeter != null);
       settings = lib.optionalAttrs (cfg.greeter == "tuigreet") {
         default_session = {
-          command = "${pkgs.greetd.tuigreet}/bin/tuigreet --time --remember --remember-session";
+          command = "${lib.getExe pkgs.tuigreet} --time --remember --remember-session --sessions ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
           user = "greeter";
         };
       };
