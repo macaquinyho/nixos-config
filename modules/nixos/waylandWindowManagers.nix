@@ -578,6 +578,17 @@ in
         remoteHost = "${user}@${hostname} -p ${toString port}";
       in
       {
+        # Restarting either after logout would start graphical-session.target without a compositor,
+        # and the next niri start then finds it active and pulls in nothing
+        kanshi.unitConfig = {
+          Requires = lib.mkForce [ ];
+          Requisite = config.services.kanshi.systemd.target;
+        };
+        polkit-soteria = {
+          wants = lib.mkForce [ ];
+          requisite = [ "graphical-session.target" ];
+          partOf = [ "graphical-session.target" ];
+        };
         ssh-tunnel = {
           unitConfig = {
             Description = "Tunnel to SSH server";
