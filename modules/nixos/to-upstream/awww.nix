@@ -78,7 +78,7 @@ in
         Documentation = "https://codeberg.org/LGFae/awww";
         ConditionEnvironment = "WAYLAND_DISPLAY";
         PartOf = cfg.systemd.target;
-        Requires = cfg.systemd.target;
+        Requisite = cfg.systemd.target;
         After = cfg.systemd.target;
       };
 
