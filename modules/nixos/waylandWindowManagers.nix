@@ -506,6 +506,43 @@ in
       askPassword = lib.getExe pkgs.lxqt.lxqt-openssh-askpass;
     };
 
+    programs.firefox = {
+      policies = {
+        PasswordManagerEnabled = false;
+        OfferToSaveLogins = false;
+        AutofillAddressEnabled = false;
+        AutofillCreditCardEnabled = false;
+        DisableFormHistory = true;
+        ExtensionSettings = {
+          "*".installation_mode = "blocked";
+        }
+        //
+          lib.genAttrs
+            [
+              "{446900e4-71c2-419f-a6a7-df9c091e268b}" # Bitwarden
+              "uBlock0@raymondhill.net"
+              "gdpr@cavi.au.dk" # Consent-O-Matic
+              "sponsorBlocker@ajay.app"
+              "vpn@proton.ch"
+              "harper@writewithharper.com"
+              "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" # Violentmonkey
+              "claude_usage_tracker@lugia19.com"
+            ]
+            (id: {
+              installation_mode = "force_installed";
+              install_url = "https://addons.mozilla.org/firefox/downloads/latest/${id}/latest.xpi";
+            });
+      };
+      # the Preferences policy rejects services.* prefs, autoconfig doesn't
+      autoConfig = ''
+        lockPref("services.sync.engine.addons", false);
+        lockPref("services.sync.engine.prefs", false);
+        lockPref("services.sync.engine.passwords", false);
+        lockPref("services.sync.engine.creditcards", false);
+        lockPref("services.sync.engine.addresses", false);
+      '';
+    };
+
     programs.nm-applet.enable = true;
     programs.waybar = {
       enable = true;
