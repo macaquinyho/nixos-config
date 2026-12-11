@@ -507,6 +507,11 @@ in
     };
 
     programs.firefox = {
+      preferences = {
+        "browser.tabs.unloadOnLowMemory" = true;
+        "browser.ml.enable" = false;
+        "browser.ml.chat.enabled" = false;
+      };
       policies = {
         PasswordManagerEnabled = false;
         OfferToSaveLogins = false;
