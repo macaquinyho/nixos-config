@@ -523,8 +523,6 @@ in
               "uBlock0@raymondhill.net"
               "gdpr@cavi.au.dk" # Consent-O-Matic
               "sponsorBlocker@ajay.app"
-              "vpn@proton.ch"
-              "harper@writewithharper.com"
               "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" # Violentmonkey
               "claude_usage_tracker@lugia19.com"
             ]
