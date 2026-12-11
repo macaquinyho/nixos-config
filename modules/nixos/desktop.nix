@@ -33,11 +33,6 @@ in
         binfmt = true;
       };
 
-      programs.ssh = {
-        enableAskPassword = true;
-        askPassword = "${pkgs.seahorse}/libexec/seahorse/ssh-askpass";
-      };
-
       services.fwupd.enable = true;
       fonts = {
         fontconfig.defaultFonts = {

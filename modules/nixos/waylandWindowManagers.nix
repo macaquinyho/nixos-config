@@ -153,6 +153,45 @@ let
     '';
 
   };
+  # settings are read-only in the store so the GUI can't drift from them, runtime state goes to --localconfig
+  keepassxc-wrapped =
+    let
+      settings = pkgs.writeText "keepassxc.ini" (
+        lib.generators.toINI { } {
+          General = {
+            RememberLastDatabases = false;
+            OpenPreviousDatabasesOnStartup = false;
+          };
+          FdoSecrets = {
+            Enabled = true;
+            ConfirmAccessItem = true;
+            ConfirmDeleteItem = true;
+            UnlockBeforeSearch = true;
+            ShowNotification = true;
+          };
+          GUI = {
+            ShowTrayIcon = true;
+            MinimizeOnStartup = true;
+            MinimizeToTray = true;
+            MinimizeOnClose = true;
+            CheckForUpdates = false;
+          };
+          Security.LockDatabaseIdle = true;
+        }
+      );
+    in
+    pkgs.symlinkJoin {
+      name = "keepassxc-wrapped";
+      paths = [ pkgs.keepassxc ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/keepassxc \
+          --run 'mkdir -p "''${XDG_STATE_HOME:-$HOME/.local/state}/keepassxc"' \
+          --add-flags "--config ${settings}" \
+          --add-flags '--localconfig "''${XDG_STATE_HOME:-$HOME/.local/state}/keepassxc/keepassxc.ini"'
+      '';
+      meta.mainProgram = "keepassxc";
+    };
   niri-wrapped =
     (wrappers.wrapperModules.niri.apply {
       inherit pkgs;
@@ -454,6 +493,18 @@ in
       ]
       ++ desktopPackages
       ++ lib.optional (cfg.niri.enable) pkgs.xwayland-satellite;
+
+    # niri enables it by default, KeePassXC provides the Secret Service instead
+    services.gnome.gnome-keyring.enable = false;
+    services.keepassxc = {
+      enable = true;
+      package = keepassxc-wrapped;
+      database = "%h/.local/share/keepassxc/Passwords.kdbx";
+    };
+    programs.ssh = {
+      enableAskPassword = true;
+      askPassword = lib.getExe pkgs.lxqt.lxqt-openssh-askpass;
+    };
 
     programs.nm-applet.enable = true;
     programs.waybar = {
