@@ -88,9 +88,10 @@ let
 
       ## Sandbox sessions are ephemeral
 
-      /tmp is deleted when the session ends. Only the working directory and your
-      home persist. Keep work in the repo and commit it. Before we finish, tell me
-      about anything uncommitted.
+      When the session ends, everything outside the working directory and
+      ~/.pi/agent is deleted, including the rest of home and /tmp. Keep work in
+      the repo and commit it. Before we finish, tell me about anything
+      uncommitted.
 
       /tmp is on disk on the host at `$PI_SANDBOX_HOST_TMP`. Give me that path when
       you mention a file in /tmp.
@@ -206,9 +207,16 @@ jail "pi-sandbox" pi (
     (set-env "ALL_PROXY" "socks5h://localhost${proxyDir}/proxy.sock")
     no-new-session
 
-    # one login, one history and one set of settings for every workspace,
-    # under ~/.local/share/jail.nix/home/pi
-    (persist-home "pi")
+    # a fresh home every session, only pi's agent dir persists (login, settings,
+    # sessions, installed packages), in ~/.local/share/pi-sandbox/agent
+    (add-runtime ''
+      PI_STATE=~/.local/share/pi-sandbox/agent
+      mkdir -p "$PI_STATE" "$PI_RUN_DIR/home/.pi" "$PI_RUN_DIR/agent-tmp"
+    '')
+    (rw-bind (noescape "\"$PI_RUN_DIR/home\"") (noescape "~"))
+    (rw-bind (noescape "\"$PI_STATE\"") (noescape "~/.pi/agent"))
+    # pi's own scratch space
+    (rw-bind (noescape "\"$PI_RUN_DIR/agent-tmp\"") (noescape "~/.pi/agent/tmp"))
 
     # global AGENTS.md, read by pi from its agent directory
     (bind-pkg (noescape "~/.pi/agent/AGENTS.md") agentsMdFile)
