@@ -159,6 +159,30 @@ in
           "browser.fullscreen.autohide" = false;
           "pdfjs.defaultZoomValue" = "page-fit";
         };
+        policies = {
+          DisableTelemetry = true;
+          DisableFirefoxStudies = true;
+          DontCheckDefaultBrowser = true;
+          NoDefaultBookmarks = true;
+          FirefoxHome = {
+            SponsoredTopSites = false;
+            SponsoredStories = false;
+            Stories = false;
+          };
+          FirefoxSuggest = {
+            SponsoredSuggestions = false;
+            ImproveSuggest = false;
+          };
+          UserMessaging = {
+            ExtensionRecommendations = false;
+            FeatureRecommendations = false;
+            FirefoxLabs = false;
+            MoreFromMozilla = false;
+            SkipOnboarding = true;
+            UrlbarInterventions = false;
+            WhatsNew = false;
+          };
+        };
       };
       programs.chromium = {
         enable = false;
