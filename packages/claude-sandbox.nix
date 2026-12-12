@@ -116,11 +116,14 @@ let
       `socks5h://localhost${proxyDir}/proxy.sock`). Use socks5h, there is no DNS
       in the sandbox.
 
-      ## Sandbox /tmp
+      ## Sandbox sessions are ephemeral
 
-      /tmp is a host directory, so I can read what you leave there. On the host it
-      is at the path in `$CLAUDE_SANDBOX_HOST_TMP`. When you tell me about a file
-      in /tmp, give me that host path instead of the /tmp one.
+      When the session ends, everything outside the working directory and
+      `--add-dir` dirs is deleted, including home and /tmp. Keep work in the repo
+      and commit it. Before we finish, tell me about anything uncommitted.
+
+      /tmp is on disk on the host at `$CLAUDE_SANDBOX_HOST_TMP`. Give me that path
+      when you mention a file in /tmp.
 
       ${
         lib.optionalString (gitSshHosts != [ ]) ''
@@ -208,15 +211,11 @@ let
       '')
 
       (add-runtime ''
-        CLAUDE_RUN_DIR=$(mktemp -d)
-        mkdir "$CLAUDE_RUN_DIR/run"
-
-        CLAUDE_HOST_TMP_ROOT="''${XDG_RUNTIME_DIR:?}/claude-sandbox-tmp"
-        mkdir -p "$CLAUDE_HOST_TMP_ROOT"
-        CLAUDE_HOST_TMP=$(mktemp -d -p "$CLAUDE_HOST_TMP_ROOT")
+        CLAUDE_RUN_DIR=$(${sessionRunDir} claude-sandbox $$)
+        mkdir "$CLAUDE_RUN_DIR/run" "$CLAUDE_RUN_DIR/tmp"
         RUNTIME_ARGS+=(
-          --bind "$CLAUDE_HOST_TMP" /tmp
-          --setenv CLAUDE_SANDBOX_HOST_TMP "$CLAUDE_HOST_TMP"
+          --bind "$CLAUDE_RUN_DIR/tmp" /tmp
+          --setenv CLAUDE_SANDBOX_HOST_TMP "$CLAUDE_RUN_DIR/tmp"
         )
 
         CLAUDE_PROXY_DIR="''${XDG_RUNTIME_DIR:?}/claude-sandbox-proxy"
@@ -576,6 +575,12 @@ let
       (try-fwd-env "ANTHROPIC_DEFAULT_HAIKU_MODEL")
     ]
   );
+
+  sessionRunDir = lib.getExe (writeShellApplication {
+    name = "sandbox-run-dir";
+    runtimeInputs = [ coreutils ];
+    text = builtins.readFile ./sandbox-run-dir.sh;
+  });
 
   sandboxRequest = writeShellScriptBin "sandbox-request" ''
     exec ${proxyExe} request ${proxyDir}/proxy.sock "$@"

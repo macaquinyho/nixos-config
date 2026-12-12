@@ -3,6 +3,7 @@
   jail,
   pi,
   writeText,
+  writeShellApplication,
   cacert,
   claude-sandbox-proxy,
   gnugrep,
@@ -85,6 +86,15 @@ let
       `socks5h://localhost${proxyDir}/proxy.sock`). Use socks5h, there is no DNS
       in the sandbox.
 
+      ## Sandbox sessions are ephemeral
+
+      /tmp is deleted when the session ends. Only the working directory and your
+      home persist. Keep work in the repo and commit it. Before we finish, tell me
+      about anything uncommitted.
+
+      /tmp is on disk on the host at `$PI_SANDBOX_HOST_TMP`. Give me that path when
+      you mention a file in /tmp.
+
       ## Sandbox dev shell
 
       The devShell from this directory's flake.nix, if there is one, is already
@@ -120,6 +130,12 @@ let
     }
   );
 
+  sessionRunDir = lib.getExe (writeShellApplication {
+    name = "sandbox-run-dir";
+    runtimeInputs = [ coreutils ];
+    text = builtins.readFile ./sandbox-run-dir.sh;
+  });
+
   proxyExe = lib.getExe claude-sandbox-proxy;
   ensureProxy = writers.writePython3 "pi-sandbox-ensure-proxy" {
     libraries = [ python3Packages.jeepney ];
@@ -146,8 +162,13 @@ jail "pi-sandbox" pi (
     '')
 
     (add-runtime ''
-      PI_RUN_DIR=$(mktemp -d)
-      mkdir "$PI_RUN_DIR/run"
+      PI_RUN_DIR=$(${sessionRunDir} pi-sandbox $$)
+      mkdir "$PI_RUN_DIR/run" "$PI_RUN_DIR/tmp"
+      # on disk instead of the jail's default tmpfs, which takes RAM
+      RUNTIME_ARGS+=(
+        --bind "$PI_RUN_DIR/tmp" /tmp
+        --setenv PI_SANDBOX_HOST_TMP "$PI_RUN_DIR/tmp"
+      )
 
       PI_PROXY_DIR="''${XDG_RUNTIME_DIR:?}/pi-sandbox-proxy"
       mkdir -p "$PI_PROXY_DIR"
@@ -159,6 +180,8 @@ jail "pi-sandbox" pi (
     '')
     (add-cleanup ''
       if [ -n "''${PI_RUN_DIR-}" ]; then
+        # some tools leave read-only dirs behind, like Go's module cache
+        chmod -R u+w "$PI_RUN_DIR" 2> /dev/null || true
         rm -rf "$PI_RUN_DIR"
       fi
     '')
