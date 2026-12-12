@@ -8,6 +8,7 @@
     ./common.nix
     ./homelab
     ./vfio.nix
+    ./btrfs-rollback.nix
     ./waylandWindowManagers.nix
     ./deployment.nix
     ./ci-updates.nix
