@@ -3,26 +3,21 @@
   buildHomeAssistantComponent,
   fetchFromGitHub,
   huawei-solar,
-  pyserial,
 }:
 
 buildHomeAssistantComponent rec {
   owner = "wlcrs";
   domain = "huawei_solar";
-  version = "2.1.1";
+  version = "2.3.4";
 
   src = fetchFromGitHub {
     owner = "wlcrs";
     repo = "huawei_solar";
     rev = version;
-    hash = "sha256-GM49nLXBhTWwlSayyE5de9iQhUX7lmCuByYyNxmWkLI=";
+    hash = "sha256-O3XhiKGWiC6MDxF+J7HXzc8yulKKASl01a6FPo42MwU=";
   };
 
-  dependencies = [
-    huawei-solar
-    # config_flow imports serial.tools.list_ports but the manifest doesn't declare it
-    pyserial
-  ];
+  dependencies = [ huawei-solar ];
 
   meta = with lib; {
     description = "Home Assistant integration for Huawei Solar inverters via Modbus";

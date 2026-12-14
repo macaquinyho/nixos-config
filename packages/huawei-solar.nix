@@ -11,14 +11,14 @@
 
 buildPythonPackage rec {
   pname = "huawei-solar";
-  version = "3.0.6";
+  version = "3.2.4";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "wlcrs";
     repo = "huawei-solar-lib";
     tag = "v${version}";
-    hash = "sha256-BpA3zYgFcIvP+6SYbFlc685mJK1E3ro/qIF4la5BgnU=";
+    hash = "sha256-RwKu80HoejK/oQILH/ykceqkQ9LYUI9dWlVSVj1lo60=";
   };
 
   build-system = [
@@ -29,14 +29,15 @@ buildPythonPackage rec {
   dependencies = [
     tmodbus
   ]
-  ++ tmodbus.optional-dependencies.async-serial
-  # tmodbus unconditionally imports its smart transport, which needs tenacity
-  ++ tmodbus.optional-dependencies.smart;
+  ++ tmodbus.optional-dependencies.async-serial;
 
   nativeCheckInputs = [
     pytest-asyncio
     pytestCheckHook
   ];
+
+  # needs the host timezone, the build sandbox has none
+  disabledTests = [ "test_emma_adopts_matching_host_timezone_across_dst" ];
 
   pythonImportsCheck = [ "huawei_solar" ];
 

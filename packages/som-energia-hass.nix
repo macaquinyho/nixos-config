@@ -8,13 +8,13 @@
 buildHomeAssistantComponent rec {
   owner = "hectorespert";
   domain = "som_energia";
-  version = "2026.4.3";
+  version = "2026.12.7";
 
   src = fetchFromGitHub {
     inherit owner;
     repo = "som-energia-hass";
     rev = version;
-    hash = "sha256-Oi/8yBK4IpZEbjVxkK3l88GrBm0RTed+RXDiV2IvSKo=";
+    hash = "sha256-mbVK7hQUxuvFnr5wSGexITCkeo7tK2Wv4NH6UDvnO0g=";
   };
 
   dependencies = [
