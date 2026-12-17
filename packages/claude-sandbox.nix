@@ -133,7 +133,8 @@ let
           goes through the proxy, which runs ssh on the host with my key. Clone, fetch
           and pull work. Push and other ssh commands are refused by the proxy, don't try
           to work around that. https remotes on those hosts have no credentials. LFS
-          is not available, clone repos that use it with `GIT_LFS_SKIP_SMUDGE=1`.
+          is not available, `GIT_LFS_SKIP_SMUDGE=1` is set so checkouts get pointer
+          files instead of LFS content.
 
         ''
       }## Sandbox git worktrees
@@ -345,6 +346,8 @@ let
       (set-env "http_proxy" proxyUrl)
       (set-env "https_proxy" proxyUrl)
       (set-env "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" "1")
+      # the proxy refuses git-lfs-authenticate, so smudging would fail checkouts and worktrees
+      (set-env "GIT_LFS_SKIP_SMUDGE" "1")
     ]
     ++ lib.optionals (gitSshHosts != [ ]) [
       (set-env "GIT_SSH_COMMAND" "${proxyExe} git-ssh ${proxyDir}/proxy.sock")
