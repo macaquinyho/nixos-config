@@ -176,7 +176,11 @@ let
             MinimizeOnClose = true;
             CheckForUpdates = false;
           };
-          Security.LockDatabaseIdle = true;
+          # ConfirmAccessItem already gates every Secret Service read
+          Security = {
+            LockDatabaseIdle = false;
+            LockDatabaseScreenLock = false;
+          };
         }
       );
     in
