@@ -5,13 +5,13 @@
 }:
 buildGoModule rec {
   pname = "mcp-victoriametrics";
-  version = "1.9.0";
+  version = "1.20.0";
 
   src = fetchFromGitHub {
     owner = "VictoriaMetrics-Community";
     repo = "mcp-victoriametrics";
     tag = "v${version}";
-    hash = "sha256-AmVijE5xadVVgYT3Pnfo4ofTZKoBROE8hkKv80A5Y/o=";
+    hash = "sha256-b3D0t9159+fSfJ89EjkOuMO1qvvXz59GJGkqFpqntv4=";
   };
 
   vendorHash = null; # deps are vendored in-tree
