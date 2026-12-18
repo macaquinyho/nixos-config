@@ -29,6 +29,7 @@ use tokio::net::{TcpListener, TcpStream, UnixListener, UnixStream};
 use tokio::process::Command;
 use tokio::signal::unix::{SignalKind, signal};
 
+mod peers;
 mod session;
 use session::{Session, Sessions};
 
@@ -92,6 +93,9 @@ enum Cli {
     },
     /// Copy stdin to the journal as warnings, like systemd-cat
     Journal { identifier: String },
+    /// Hold a user and pid namespace for a group of sandboxes: fork their init, write
+    /// its pid and pid namespace inode to STATUS as JSON and exit
+    PeersInit { status: PathBuf },
 }
 
 #[derive(Debug)]
@@ -104,6 +108,8 @@ enum Error {
     GitSshArgs(String),
     GitSsh(io::Error),
     Request(io::Error),
+    Peers(peers::Error),
+    Runtime(io::Error),
 }
 
 impl fmt::Display for Error {
@@ -117,13 +123,34 @@ impl fmt::Display for Error {
             Error::GitSshArgs(e) => write!(f, "git-ssh: {e}"),
             Error::GitSsh(e) => write!(f, "git-ssh: {e}"),
             Error::Request(e) => write!(f, "request: {e}"),
+            Error::Peers(e) => write!(f, "peers-init: {e}"),
+            Error::Runtime(e) => write!(f, "tokio runtime: {e}"),
         }
     }
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     let result = match Cli::parse() {
+        // before any runtime, unshare(CLONE_NEWUSER) needs a single threaded process
+        Cli::PeersInit { status } => peers::init(&status)
+            .map(|()| ExitCode::SUCCESS)
+            .map_err(Error::Peers),
+        cli => match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(runtime) => runtime.block_on(run(cli)),
+            Err(e) => Err(Error::Runtime(e)),
+        },
+    };
+    result.unwrap_or_else(|e| {
+        eprintln!("claude-sandbox-proxy: {e}");
+        ExitCode::from(2)
+    })
+}
+
+async fn run(cli: Cli) -> Result<ExitCode, Error> {
+    match cli {
         Cli::Serve {
             git_ssh_hosts,
             ssh,
@@ -150,11 +177,8 @@ async fn main() -> ExitCode {
             reason,
         } => request(&socket, &dest, &reason),
         Cli::Journal { identifier } => journal(identifier).map(|()| ExitCode::SUCCESS),
-    };
-    result.unwrap_or_else(|e| {
-        eprintln!("claude-sandbox-proxy: {e}");
-        ExitCode::from(2)
-    })
+        Cli::PeersInit { .. } => unreachable!("handled before the runtime starts"),
+    }
 }
 
 #[derive(Clone)]

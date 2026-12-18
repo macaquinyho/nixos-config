@@ -14,6 +14,7 @@
   gnugrep,
   findutils,
   bash,
+  systemd,
   coreutils,
   curl,
   fd,
@@ -204,6 +205,9 @@ let
     [
 
       time-zone
+      # unshared at runtime, unless --peers joins a group's namespaces instead
+      (share-ns "user")
+      (share-ns "pid")
       (bind-pkg "/etc/ssl/certs/ca-certificates.crt" "${cacert}/etc/ssl/certs/ca-bundle.crt")
       (set-env "SSL_CERT_FILE" "/etc/ssl/certs/ca-certificates.crt")
       (write-text "/etc/hosts" ''
@@ -233,8 +237,12 @@ let
       # same path, --netif IFACE moves a host interface into the sandbox netns. The
       # first two repeat, and all must precede claude's own args. --exec CMD... runs
       # CMD in the sandbox instead of claude, and takes the rest of the arguments.
+      # --peers NAME shares pid and user namespaces and claude's session registry with
+      # the other sandboxes in group NAME, so their claudes can message each other.
+      # Members can also read each other's files through /proc/PID/root.
       (add-runtime ''
         CLAUDE_NETIF=
+        CLAUDE_PEERS=
         CLAUDE_EXTRA_DIRS=()
         while [ $# -gt 0 ]; do
           case $1 in
@@ -255,6 +263,7 @@ let
               RUNTIME_ARGS+=(--dev-bind "$dev" "$dev")
               shift 2 ;;
             --netif) CLAUDE_NETIF=''${2:?--netif needs an interface name}; shift 2 ;;
+            --peers) CLAUDE_PEERS=''${2:?--peers needs a group name}; shift 2 ;;
             --exec)
               shift
               [ $# -gt 0 ] || {
@@ -271,6 +280,33 @@ let
           echo "claude-sandbox: no interface $CLAUDE_NETIF" >&2
           exit 1
         fi
+
+        if [ -n "$CLAUDE_PEERS" ]; then
+          case $CLAUDE_PEERS in
+            *[!A-Za-z0-9_-]*)
+              echo "claude-sandbox: --peers takes letters, digits, - and _" >&2
+              exit 1 ;;
+          esac
+          # its capabilities would apply in the shared userns, which owns every member's netns
+          if [ -n "$CLAUDE_NETIF" ]; then
+            echo "claude-sandbox: --netif can't be combined with --peers" >&2
+            exit 1
+          fi
+          peers_dir="''${XDG_RUNTIME_DIR:?}/claude-sandbox-peers/$CLAUDE_PEERS"
+          (umask 077 && mkdir -p "$peers_dir/sessions" "$peers_dir/run")
+          holder=$(${sandboxPeers} "$CLAUDE_PEERS" "$peers_dir")
+          exec {CLAUDE_USERNS_FD}< "/proc/$holder/ns/user" {CLAUDE_PIDNS_FD}< "/proc/$holder/ns/pid"
+          # claude finds peers in its sessions dir, and their sockets under XDG_RUNTIME_DIR
+          RUNTIME_ARGS+=(
+            --userns "$CLAUDE_USERNS_FD" --pidns "$CLAUDE_PIDNS_FD"
+            --bind "$peers_dir/sessions" "$HOME/.claude/sessions"
+            --bind "$peers_dir/run" "/run/user/$(id -u)"
+            --setenv XDG_RUNTIME_DIR "/run/user/$(id -u)"
+          )
+        else
+          RUNTIME_ARGS+=(--unshare-user --unshare-pid)
+        fi
+
         # bwrap reports the in-namespace pid on this fd. Its netns identifies the
         # session to the proxy, and an interface has to be moved by that pid.
         exec {CLAUDE_STATUS_FD}> >(
@@ -288,6 +324,7 @@ let
             rm -rf "$session"
             mv "$tmp" "$session"
             printf '%s\n' "$session" > "$CLAUDE_RUN_DIR/session"
+            printf '%s\n' "$ns" > "$CLAUDE_RUN_DIR/netns"
           fi
           if [ -n "$CLAUDE_NETIF" ]; then
             /run/wrappers/bin/sudo ${iproute2}/bin/ip link set "$CLAUDE_NETIF" netns "$pid" ||
@@ -309,6 +346,16 @@ let
 
       (add-cleanup ''
         if [ -n "''${CLAUDE_RUN_DIR-}" ]; then
+          # in a shared pid namespace leftovers are reparented to the holder, not killed
+          # with the sandbox. The session's netns tells them apart from other members.
+          if [ -n "''${CLAUDE_PEERS-}" ] && [ -r "$CLAUDE_RUN_DIR/netns" ]; then
+            netns=$(< "$CLAUDE_RUN_DIR/netns")
+            for p in /proc/[0-9]*; do
+              if [ "$(stat -L -c %i "$p/ns/net" 2> /dev/null)" = "$netns" ]; then
+                kill -KILL "''${p#/proc/}" 2> /dev/null || true
+              fi
+            done
+          fi
           if [ -r "$CLAUDE_RUN_DIR/session" ]; then
             rm -rf "$(< "$CLAUDE_RUN_DIR/session")"
           fi
@@ -572,6 +619,17 @@ let
     name = "sandbox-run-dir";
     runtimeInputs = [ coreutils ];
     text = builtins.readFile ./sandbox-run-dir.sh;
+  });
+
+  sandboxPeers = lib.getExe (writeShellApplication {
+    name = "sandbox-peers";
+    runtimeInputs = [
+      claude-sandbox-proxy
+      coreutils
+      jq
+      systemd
+    ];
+    text = builtins.readFile ./sandbox-peers.sh;
   });
 
   sandboxRequest = writeShellScriptBin "sandbox-request" ''
