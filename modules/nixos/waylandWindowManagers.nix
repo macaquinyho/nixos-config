@@ -639,15 +639,18 @@ in
       };
     };
 
-    systemd.services.greetd.serviceConfig = lib.mkIf (cfg.greeter == "tuigreet") {
-      Type = "idle";
-      StandardInput = "tty";
-      StandardOutput = "tty";
-      StandardError = "journal"; # Without this errors will spam on screen
-      # Without these bootlogs will spam on screen
-      TTYReset = true;
-      TTYVHangup = true;
-      TTYVTDisallocate = true;
+    # mkIf on the attrset, not on serviceConfig, or an empty greetd unit is defined without a greeter
+    systemd.services = lib.mkIf (cfg.greeter == "tuigreet") {
+      greetd.serviceConfig = {
+        Type = "idle";
+        StandardInput = "tty";
+        StandardOutput = "tty";
+        StandardError = "journal"; # Without this errors will spam on screen
+        # Without these bootlogs will spam on screen
+        TTYReset = true;
+        TTYVHangup = true;
+        TTYVTDisallocate = true;
+      };
     };
 
     # silverbullet socket
