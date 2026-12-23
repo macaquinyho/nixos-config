@@ -253,6 +253,9 @@ let
           "max-length" = 50;
           "icon" = true;
         };
+        "niri/workspaces" = {
+          "disable-click" = true;
+        };
         "river/window" = {
           "max-length" = 50;
         };
