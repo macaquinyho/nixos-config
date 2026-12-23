@@ -231,15 +231,6 @@ let
           "clock"
           "custom/power"
         ];
-        "keyboard-state" = {
-          "numlock" = true;
-          "capslock" = true;
-          "format" = "{name} {icon}";
-          "format-icons" = {
-            "locked" = "";
-            "unlocked" = "";
-          };
-        };
         "sway/mode" = {
           "format" = ''<span style="italic">{}</span>'';
         };
