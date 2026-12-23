@@ -124,29 +124,34 @@ let
         Reboot to UEFI
         Reboot to Windows"
 
+      confirm() {
+        chosen=$(printf ' Yes\n No\n' | fuzzel --no-exit-on-keyboard-focus-loss --dmenu --font="mono:size=20" --prompt="$1")
+        [ "$chosen" = " Yes" ]
+      }
+
       chosen=$(echo -e "$options" | fuzzel --no-exit-on-keyboard-focus-loss --dmenu --font="mono:size=20")
 
       case "$chosen" in
       "  Power Off")
-              systemctl poweroff
+              if confirm "Power off?"; then systemctl poweroff; fi
               ;;
-      "  Reboot")
-              systemctl reboot
+      "  Reboot")
+              if confirm "Reboot?"; then systemctl reboot; fi
               ;;
       "  Suspend")
-              systemctl suspend
+              if confirm "Suspend?"; then systemctl suspend; fi
               ;;
       "  Log Out")
-              loginctl terminate-session "$XDG_SESSION_ID"
+              if confirm "Log out?"; then loginctl terminate-session "$XDG_SESSION_ID"; fi
               ;;
       "  Lock")
               loginctl lock-session
               ;;
       "  Reboot to UEFI")
-              systemctl reboot --firmware-setup
+              if confirm "Reboot to UEFI?"; then systemctl reboot --firmware-setup; fi
               ;;
       "  Reboot to Windows")
-              systemctl reboot --boot-loader-entry=auto-windows
+              if confirm "Reboot to Windows?"; then systemctl reboot --boot-loader-entry=auto-windows; fi
               ;;
       *) ;;
       esac
