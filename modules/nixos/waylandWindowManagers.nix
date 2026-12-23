@@ -136,7 +136,7 @@ let
       "  Suspend")
               systemctl suspend
               ;;
-      "  Log out")
+      "  Log Out")
               loginctl terminate-session "$XDG_SESSION_ID"
               ;;
       "  Lock")
