@@ -21,7 +21,7 @@ _claude_sandbox() {
         ;;
     esac
   elif [[ $cur == -* ]]; then
-    mapfile -t COMPREPLY < <(compgen -W "--dev-bind --netif --add-dir --peers --exec" -- "$cur")
+    mapfile -t COMPREPLY < <(compgen -W "--dev-bind --netif --add-dir --peers --wayland --exec" -- "$cur")
   fi
 }
 complete -o default -F _claude_sandbox claude

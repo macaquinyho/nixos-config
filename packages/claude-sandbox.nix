@@ -237,12 +237,14 @@ let
       # same path, --netif IFACE moves a host interface into the sandbox netns. The
       # first two repeat, and all must precede claude's own args. --exec CMD... runs
       # CMD in the sandbox instead of claude, and takes the rest of the arguments.
+      # --wayland exposes the host compositor, so GUI apps run in the sandbox can show windows.
       # --peers NAME shares pid and user namespaces and claude's session registry with
       # the other sandboxes in group NAME, so their claudes can message each other.
       # Members can also read each other's files through /proc/PID/root.
       (add-runtime ''
         CLAUDE_NETIF=
         CLAUDE_PEERS=
+        CLAUDE_WAYLAND=
         CLAUDE_EXTRA_DIRS=()
         while [ $# -gt 0 ]; do
           case $1 in
@@ -264,6 +266,7 @@ let
               shift 2 ;;
             --netif) CLAUDE_NETIF=''${2:?--netif needs an interface name}; shift 2 ;;
             --peers) CLAUDE_PEERS=''${2:?--peers needs a group name}; shift 2 ;;
+            --wayland) CLAUDE_WAYLAND=1; shift ;;
             --exec)
               shift
               [ $# -gt 0 ] || {
@@ -279,6 +282,24 @@ let
         if [ -n "$CLAUDE_NETIF" ] && [ ! -d "/sys/class/net/$CLAUDE_NETIF" ]; then
           echo "claude-sandbox: no interface $CLAUDE_NETIF" >&2
           exit 1
+        fi
+
+        if [ -n "$CLAUDE_WAYLAND" ]; then
+          : "''${WAYLAND_DISPLAY:?--wayland needs WAYLAND_DISPLAY}"
+          # A socket of our own that the compositor tags as sandboxed, so it hides its
+          # privileged protocols (input injection, screencopy, clipboard snooping).
+          # It stops taking connections once the launcher's end of the FIFO closes.
+          mkfifo "$CLAUDE_RUN_DIR/wayland-close"
+          # shellcheck disable=SC2034 # held open until the launcher exits
+          exec {CLAUDE_WAYLAND_FD}<> "$CLAUDE_RUN_DIR/wayland-close"
+          ${proxyExe} wayland-listen "$CLAUDE_RUN_DIR/wayland-0" --instance-id "$$" \
+            < "$CLAUDE_RUN_DIR/wayland-close" || exit 1
+          # outside /run/user, which --peers replaces with a directory shared by the group
+          RUNTIME_ARGS+=(
+            --ro-bind "$CLAUDE_RUN_DIR/wayland-0" /run/claude-wayland/wayland-0
+            --setenv WAYLAND_DISPLAY /run/claude-wayland/wayland-0
+            --setenv XDG_SESSION_TYPE wayland
+          )
         fi
 
         if [ -n "$CLAUDE_PEERS" ]; then
@@ -366,6 +387,8 @@ let
       '')
       (rw-bind (noescape "\"$CLAUDE_RUN_DIR/run\"") runDir)
       (ro-bind (noescape "\"$CLAUDE_PROXY_DIR\"") proxyDir)
+      # fontconfig's config, for GUI and headless browsers alike
+      (runtime-deep-ro-bind (noescape "/etc/fonts"))
 
       (wrap-entry (entry: ''
         if [ -r ${devEnvFile} ]; then

@@ -11,6 +11,8 @@ nix = { version = "0.32.0", default-features = false, features = ["ioctl", "proc
 rustix = { version = "1", features = ["net"] }
 systemd-journal-logger = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [profile.release]
 lto = true

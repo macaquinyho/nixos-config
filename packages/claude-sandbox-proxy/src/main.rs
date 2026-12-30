@@ -31,6 +31,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 mod peers;
 mod session;
+mod wayland;
 use session::{Session, Sessions};
 
 const MAX_HEAD: u64 = 8 * 1024;
@@ -96,6 +97,16 @@ enum Cli {
     /// Hold a user and pid namespace for a group of sandboxes: fork their init, write
     /// its pid and pid namespace inode to STATUS as JSON and exit
     PeersInit { status: PathBuf },
+    /// Have the compositor in WAYLAND_DISPLAY serve sandboxed clients on a new socket
+    /// at SOCKET, without its privileged protocols, until stdin (a pipe) hangs up
+    WaylandListen {
+        socket: PathBuf,
+        #[arg(long, default_value = "claude-sandbox")]
+        app_id: String,
+        /// Tells sandbox instances apart, like the launcher's pid
+        #[arg(long)]
+        instance_id: String,
+    },
 }
 
 #[derive(Debug)]
@@ -109,6 +120,7 @@ enum Error {
     GitSsh(io::Error),
     Request(io::Error),
     Peers(peers::Error),
+    Wayland(wayland::Error),
     Runtime(io::Error),
 }
 
@@ -124,6 +136,7 @@ impl fmt::Display for Error {
             Error::GitSsh(e) => write!(f, "git-ssh: {e}"),
             Error::Request(e) => write!(f, "request: {e}"),
             Error::Peers(e) => write!(f, "peers-init: {e}"),
+            Error::Wayland(e) => write!(f, "wayland-listen: {e}"),
             Error::Runtime(e) => write!(f, "tokio runtime: {e}"),
         }
     }
@@ -135,6 +148,13 @@ fn main() -> ExitCode {
         Cli::PeersInit { status } => peers::init(&status)
             .map(|()| ExitCode::SUCCESS)
             .map_err(Error::Peers),
+        Cli::WaylandListen {
+            socket,
+            app_id,
+            instance_id,
+        } => wayland::listen(&socket, app_id, instance_id)
+            .map(|()| ExitCode::SUCCESS)
+            .map_err(Error::Wayland),
         cli => match tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -177,7 +197,9 @@ async fn run(cli: Cli) -> Result<ExitCode, Error> {
             reason,
         } => request(&socket, &dest, &reason),
         Cli::Journal { identifier } => journal(identifier).map(|()| ExitCode::SUCCESS),
-        Cli::PeersInit { .. } => unreachable!("handled before the runtime starts"),
+        Cli::PeersInit { .. } | Cli::WaylandListen { .. } => {
+            unreachable!("handled before the runtime starts")
+        }
     }
 }
 
